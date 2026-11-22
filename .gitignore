@@ -1,4 +1,6 @@
 node_modules/
 .env
-dist/
-.DS_Store
+*/.env
+backend/uploads/*
+!backend/uploads/.gitkeep
+*.code-workspace
