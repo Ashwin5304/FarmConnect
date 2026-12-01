@@ -36,6 +36,7 @@ import {
 
 import "./App.css";
 import Profile from "./Profile";
+import FarmBot from "./Chatbot";
 
 const API = window.location.hostname === "localhost"
   ? "http://localhost:5000/api"
@@ -451,4 +452,38 @@ function CustomerDashboard(){
   return <div className="customer-dashboard"><header className="customer-dashboard-header"><Link to="/" className="brand"><Sprout size={28}/>Farm<span className="brand-highlight">Connect</span></Link><div className="customer-header-actions"><span>Welcome, {user?.name}</span><button type="button" className="customer-profile-button" onClick={() => setShowProfile(true)}>My Profile</button><button className="customer-logout" onClick={logout}>Logout</button></div></header><main className="customer-dashboard-content"><p className="dashboard-subtitle">CUSTOMER ACCOUNT</p><h1>My Orders</h1><p>Track your purchases and delivery updates from local farmers.</p><Link to="/" className="customer-shop-button">Continue Shopping <ArrowRight size={16}/></Link>{error&&<p className="form-error">{error}</p>}<div className="dashboard-section"><div className="dashboard-section-heading"><div><h2>Order History</h2><p>Updates refresh automatically every 20 seconds.</p></div><button className="refresh-products" onClick={load}><RefreshCw size={15}/> Refresh</button></div>{loading?<p>Loading your orders...</p>:orders.length===0?<div className="dashboard-empty"><Package size={42}/><h3>No orders yet</h3><p>Products you order will appear here.</p></div>:<div className="orders-list">{orders.map(order=><article className="order-card" key={order._id}><div className="order-card-top"><div><strong>Order #{order._id.slice(-7).toUpperCase()}</strong><span>{new Date(order.createdAt).toLocaleString()}</span></div><StatusPill status={order.status}/></div><p className="order-farmer">Farmer: {order.farmer?.name || "FarmConnect Farmer"}</p><div className="order-lines">{order.items.map((item,i)=><div key={`${item.product}-${i}`}><span>{item.name} × {item.quantity} {item.unit} · {Number(item.taxRate || 0)}% tax ({money(item.taxAmount || 0)})</span><strong>{money(item.lineTotal)}</strong></div>)}</div><div className="order-money-breakdown"><div><span>Subtotal (tax included)</span><strong>{money(order.subtotal ?? order.total)}</strong></div><div><span>Tax included</span><strong>{money(order.taxTotal || 0)}</strong></div><div><span>Delivery charge</span><strong>{order.deliveryCharge ? money(order.deliveryCharge) : "FREE"}</strong></div></div><div className="order-card-bottom"><strong>Total: {money(order.total)} · {order.paymentMethod || "Cash on Delivery"}</strong><span className={`payment-status payment-${String(order.paymentStatus || "Pending").toLowerCase()}`}>Payment: {order.paymentStatus || "Pending"}</span>{order.status==="Pending"&&<button className="reject-button" onClick={async()=>{if(!window.confirm("Cancel this order?"))return;try{await apiRequest(`/orders/${order._id}/cancel`,{method:"PATCH",headers:authHeaders(true),body:JSON.stringify({})});load();}catch(e){setError(e.message);}}}>Cancel Order</button>}</div>{order.paymentMethod === "UPI" && <div className="order-upi-panel">{order.paymentStatus === "Pending" ? <><h4>Pay {money(order.total)} to {order.upiName || order.farmer?.name || "Farmer"}</h4><p>Scan this QR code using any UPI app. Confirm the payee name and amount before paying.</p><div className="order-upi-qr"><QRCodeSVG value={`upi://pay?${new URLSearchParams({pa:order.upiId || "",pn:order.upiName || order.farmer?.name || "FarmConnect Farmer",am:Number(order.total).toFixed(2),cu:"INR",tn:`FarmConnect Order ${order._id}`}).toString()}`} size={176} includeMargin /></div><p><strong>UPI ID:</strong> {order.upiId}</p><button className="refresh-products" onClick={async()=>{const reference=window.prompt("Enter UPI transaction reference / UTR (optional):") || "";try{const result=await apiRequest(`/orders/${order._id}/payment-submitted`,{method:"PATCH",headers:authHeaders(true),body:JSON.stringify({paymentReference:reference})});setError(result.message);load();}catch(e){setError(e.message);}}}>I have completed payment</button><small>Do not click until your UPI app shows the payment as successful. The farmer will verify receipt.</small></> : <p>UPI payment status: <strong>{order.paymentStatus}</strong>{order.paymentReference && <> · Reference: {order.paymentReference}</>}</p>}</div>}<p className="delivery-address">Delivery to: {order.address}</p></article>)}</div>}</div></main>{showProfile && <Profile API={API} authHeaders={authHeaders} onClose={() => setShowProfile(false)} />}</div>;
 }
 
-export default function App(){return <Routes><Route path="/" element={<Home/>}/><Route path="/login" element={<Login/>}/><Route path="/register" element={<Register/>}/><Route path="/farmer-dashboard" element={<ProtectedRoute role="farmer"><FarmerDashboard/></ProtectedRoute>}/><Route path="/customer-dashboard" element={<ProtectedRoute role="customer"><CustomerDashboard/></ProtectedRoute>}/><Route path="*" element={<Navigate to="/" replace/>}/></Routes>;}
+export default function App() {
+  return (
+    <>
+      <Routes>
+        <Route path="/" element={<Home />} />
+
+        <Route path="/login" element={<Login />} />
+
+        <Route path="/register" element={<Register />} />
+
+        <Route
+          path="/farmer-dashboard"
+          element={
+            <ProtectedRoute role="farmer">
+              <FarmerDashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/customer-dashboard"
+          element={
+            <ProtectedRoute role="customer">
+              <CustomerDashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+
+      <FarmBot />
+    </>
+  );
+}
